@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f5fbf">
+<title>CTN Parking Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* VOICE: roadside-plain; a driver has 30 seconds and a phone.
+   IDEA: municipal parking sign + pay-station receipt (same look as the real app's globals.css).
+   PICTURE: each working screen itself, under the blue "P" sign header.
+   COLOUR and TYPE: sign blue, white, painted-line yellow; Barlow Condensed + Barlow.
+   LAYOUT: a slim demo bar on top to switch Driver / Operator; one calm column for drivers. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0d1622);--card:light-dark(#fff,#15212f);--ink:light-dark(#0f1b2a,#eef3f9);--mute:light-dark(#5a6777,#9aa8b9);--line:light-dark(#dbe1e8,#26364a);--blue:#1f5fbf;--blue2:light-dark(#e6eefb,#17315a);--clock:light-dark(#1f5fbf,#8db7ff);--yel:#ffd21f;--ok:#1d8a4e;--bad:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+.demo{background:light-dark(#0f1b2a,#05090f);color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px max(5vw,16px);font-size:14px}
+.demo b{margin-right:auto}
+.demo a{color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;border:1px solid #ffffff40;min-height:40px;display:inline-flex;align-items:center}
+.demo a[aria-current]{background:var(--yel);color:#111;border-color:var(--yel)}
+header.top{background:var(--blue);color:#fff;padding:14px max(5vw,16px);display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:6px solid var(--yel)}
+.p{width:44px;height:44px;border:3px solid #fff;border-radius:8px;display:grid;place-items:center;font:700 30px "Barlow Condensed";flex:none}
+header.top h1{font-size:24px;flex:1}
+header.top nav{display:flex;gap:6px;flex-wrap:wrap}
+header.top nav a,header.top nav button{color:#fff;background:none;border:0;text-decoration:none;padding:10px 12px;border-radius:8px;font:600 15px Barlow;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.view{display:none}.view.on{display:block}
+.col{max-width:480px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.lotname{font-size:34px}.sub{color:var(--mute);margin:4px 0 18px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.opt{font-weight:400;color:var(--mute)}
+input,select{width:100%;font:16px Barlow,sans-serif;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+input.plate{font:700 26px "Barlow Condensed";letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chip{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 4px;font:600 15px Barlow;cursor:pointer;min-height:56px;line-height:1.2}
+.chip small{display:block;color:var(--mute);font-weight:500}
+.chip[aria-pressed=true]{border-color:var(--blue);background:var(--blue2)}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 14px;padding-top:14px;border-top:2px dashed var(--line)}
+.total .big{font-size:48px;white-space:nowrap}
+.pay{width:100%;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:16px;font:700 22px "Barlow Condensed";cursor:pointer;min-height:56px}
+.pay:disabled{opacity:.45;cursor:not-allowed}
+.pay.dark{background:light-dark(#111,#fff);color:light-dark(#fff,#111)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;font:600 15px Barlow;cursor:pointer;min-height:44px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:6px}
+.receipt{text-align:center}
+.plate-show{display:inline-block;border:3px solid var(--ink);border-radius:8px;padding:4px 16px;font:700 32px "Barlow Condensed";letter-spacing:.08em;margin:10px 0}
+.clock{font-size:clamp(48px,14vw,72px);color:var(--clock);white-space:nowrap}
+.tick{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;margin:0 auto 8px;font-size:34px}
+.tick.wait{background:var(--line);color:var(--ink)}.tick.gone{background:var(--bad)}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.ck{display:grid;gap:10px}
+.ckline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ckline span:last-child{white-space:nowrap;font-weight:600}
+.banner{background:var(--yel);color:#111;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0 24px}
+.kpi .big{font-size:clamp(34px,5vw,46px);white-space:nowrap}.kpi span{color:var(--mute);font-size:14px}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:var(--blue)}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap}
+.tag.a{background:#d9f2e4;color:#11603a}.tag.x{background:var(--line);color:var(--mute)}
+.check{display:flex;gap:8px;margin:12px 0}.check input{flex:1}
+.res{padding:14px;border-radius:10px;font-weight:600}
+.res.ok{background:#d9f2e4;color:#11603a}.res.no{background:#fbe1de;color:#8e2418}
+h2{font-size:30px}h3{font-size:22px;margin-bottom:6px}
+.scroll{overflow-x:auto}
+.sign{background:var(--blue);color:#fff;border-radius:18px;padding:clamp(20px,4vw,40px);max-width:560px;margin:0 auto;text-align:center;border:8px solid #fff;outline:3px solid var(--blue)}
+.sign .P{font:700 clamp(90px,20vw,140px)/1 "Barlow Condensed";border:6px solid #fff;border-radius:16px;width:clamp(120px,26vw,170px);margin:0 auto 14px;padding:6px 0}
+.sign h2{font-size:clamp(32px,7vw,48px)}
+.qr{background:#fff;border-radius:12px;padding:14px;width:min(300px,80%);margin:18px auto;aspect-ratio:1}
+.qr svg{width:100%;height:100%;display:block}
+.rate{font:700 30px "Barlow Condensed";background:var(--yel);color:#111;border-radius:8px;display:inline-block;padding:4px 18px}
+.sign p{margin:10px 0 0;font-size:17px}
+@media(max-width:600px){header.top h1{font-size:20px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.tick{animation:pop .4s ease-out}@keyframes pop{from{transform:scale(.3);opacity:0}}}
+</style></head>
+<body>
+<div class="demo">
+  <b>Demo of the CTN Parking app</b>
+  <a href="#driver" data-g="d">Driver's phone</a>
+  <a href="#dashboard" data-g="o">Operator</a>
+  <a href="#sign" data-g="s">QR sign</a>
+</div>
+
+<!-- DRIVER PAY  (real address: /p/lot-a) -->
+<section class="view" id="v-driver">
+  <header class="top"><div class="p" aria-hidden="true">P</div><h1 class="lotN"></h1></header>
+  <main><div class="col"><div class="card">
+    <h2 class="lotname">Pay for parking</h2>
+    <p class="sub" id="lotSub"></p>
+    <label for="plate">License plate</label>
+    <div class="row"><select id="state" aria-label="State"></select><input id="plate" class="plate" maxlength="8" autocomplete="off" placeholder="ABC1234"></div>
+    <label for="space">Space number <span class="opt">(optional)</span></label>
+    <input id="space" inputmode="numeric" maxlength="6" placeholder="e.g. 12">
+    <label>How long?</label>
+    <div class="chips" id="chips"></div>
+    <div class="total"><span>Total</span><span class="big" id="total">$0.00</span></div>
+    <button class="pay" id="payBtn" disabled>Pay</button>
+    <div class="err" id="payErr" role="alert"></div>
+    <p class="note">Secure checkout by Stripe. Card, Apple Pay and Google Pay accepted. Parking time starts when payment completes. Unpaid vehicles may be towed at owner's expense.</p>
+  </div></div></main>
+</section>
+
+<!-- CHECKOUT (in the real app this is Stripe's hosted page) -->
+<section class="view" id="v-checkout">
+  <main><div class="col"><div class="card ck">
+    <div class="banner">Demo stand-in for the secure card checkout. In the live app drivers enter their card or tap Apple Pay / Google Pay here. No card is needed in this demo.</div>
+    <p class="note" style="margin:0" id="ckLot"></p>
+    <h2 id="ckAmt" class="big" style="font-size:48px"></h2>
+    <div class="ckline"><span id="ckItem"></span><span id="ckAmt2"></span></div>
+    <div class="ckline"><span>Total due</span><span id="ckAmt3"></span></div>
+    <button class="pay dark" id="ckWallet">Pay with phone wallet (test)</button>
+    <button class="pay" id="ckCard">Pay with card (test)</button>
+    <button class="btn" id="ckCancel">Cancel and go back</button>
+  </div></div></main>
+</section>
+
+<!-- RECEIPT (real address: /r/<id>) -->
+<section class="view" id="v-receipt">
+  <header class="top"><div class="p" aria-hidden="true">P</div><h1>Your parking receipt</h1></header>
+  <main><div class="col"><div class="card receipt" id="rc"></div></div></main>
+</section>
+
+<!-- LOGIN (real address: /admin/login) -->
+<section class="view" id="v-login">
+  <header class="top"><div class="p" aria-hidden="true">P</div><h1>Operator login</h1></header>
+  <main><form class="card col" id="loginF">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="off">
+    <button class="pay" style="margin-top:16px">Sign in</button>
+    <div class="err" id="loginErr" role="alert"></div>
+    <p class="note">Demo password: <b>demo</b>. In the real app you choose your own.</p>
+  </form></main>
+</section>
+
+<!-- DASHBOARD (real address: /admin) -->
+<section class="view" id="v-dashboard">
+  <header class="top"><div class="p" aria-hidden="true">P</div><h1 class="lotN"></h1>
+    <nav><a href="#driver">Driver page</a><a href="#sign">QR sign</a><button id="logout">Sign out</button></nav></header>
+  <main>
+    <div class="bar"><h2>Today</h2><button class="btn" id="sample">Add sample cars (demo)</button></div>
+    <div class="kpis">
+      <div class="card kpi"><span>Revenue today</span><div class="big" id="kRev"></div></div>
+      <div class="card kpi"><span>Parked now</span><div class="big" id="kNow"></div><div class="meter"><i id="kMeter"></i></div></div>
+      <div class="card kpi"><span>Payments today</span><div class="big" id="kCount"></div></div>
+      <div class="card kpi"><span>Average ticket</span><div class="big" id="kAvg"></div></div>
+    </div>
+    <div class="two">
+      <div class="card">
+        <div class="bar"><h3>Sessions</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="filter" style="width:auto" aria-label="Show"><option value="active">Parked now</option><option value="today">All today</option></select>
+            <button class="btn" id="csv">Copy CSV</button>
+          </div></div>
+        <div class="scroll"><table class="stack"><thead><tr><th>Plate</th><th>Space</th><th>Paid</th><th>Started</th><th>Ends</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <p class="note" id="empty"></p>
+      </div>
+      <div>
+        <form class="card" id="chkF">
+          <h3>Enforcement check</h3>
+          <p class="note" style="margin:0">Type a plate to see if it's paid right now.</p>
+          <div class="check"><input id="chk" class="plate" style="font-size:20px" maxlength="8" placeholder="Plate" aria-label="Plate to check"><button class="btn">Check</button></div>
+          <div id="chkRes" aria-live="polite"></div>
+        </form>
+        <form class="card" style="margin-top:16px" id="setF">
+          <h3>Lot settings</h3>
+          <label for="sName">Lot name</label><input id="sName">
+          <label for="sAddr">Address / note shown to drivers</label><input id="sAddr">
+          <div class="row3">
+            <div><label for="sRate">$ / hour</label><input id="sRate" type="number" min="0.5" step="0.5"></div>
+            <div><label for="sMax">Daily max $</label><input id="sMax" type="number" min="1" step="1"></div>
+            <div><label for="sSp">Spaces</label><input id="sSp" type="number" min="1"></div>
+          </div>
+          <button class="btn" style="margin-top:14px">Save settings</button>
+          <p class="note" id="setMsg"></p>
+        </form>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- SIGN (real address: /admin/sign) -->
+<section class="view" id="v-sign">
+  <header class="top"><div class="p" aria-hidden="true">P</div><h1>QR sign</h1><nav><a href="#dashboard">Back to dashboard</a></nav></header>
+  <main>
+    <div class="sign">
+      <div class="P">P</div>
+      <h2 class="lotN"></h2>
+      <p>Scan to pay with your phone. No app needed.</p>
+      <div class="qr" id="qr" role="img" aria-label="QR code to the payment page"></div>
+      <div class="rate" id="sgRate"></div>
+      <p id="sgAddr"></p>
+      <p style="font-size:14px;opacity:.85">Unpaid vehicles may be towed at owner's expense.</p>
+    </div>
+    <p class="note" style="text-align:center">Demo QR: opens this demo's driver screen (<b id="sgUrl"></b>). Payments here are simulated. In the live app this QR points to your real payment page, so don't print this one for the lot.</p>
+  </main>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'$'+(c/100).toFixed(2);
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const OPTIONS=[{h:1,l:'1 hr'},{h:2,l:'2 hrs'},{h:4,l:'4 hrs'},{h:24,l:'All day'}];
+const STATES=['FL','AL','GA','NC','SC','TN','TX','NY','NJ','PA','OH','MI','IL','VA','MD','MA','CT','CA','Other'];
+const URL_PH='https://ctnparkingriviera.github.io/#driver';
+
+let lot=Object.assign({name:'CTN Parking — Lot A',address:'Riviera Beach, FL · Open 24/7',rate:500,max:2500,spaces:60},load('ctnd_lot',{}));
+let sessions=load('ctnd_sess',[]);
+let authed=false,hours=null,pending=null,receiptId=null;
+
+const price=h=>Math.min(h*lot.rate,lot.max);
+const eod=()=>{const d=new Date();d.setHours(23,59,59,0);return d.getTime()};
+const sod=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const t=x=>new Date(x).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const clean=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+const persist=()=>save('ctnd_sess',sessions);
+
+$('state').innerHTML=STATES.map(s=>`<option>${s}</option>`).join('');
+try{const d=load('ctnd_driver',null);if(d){$('plate').value=d.plate||'';$('state').value=d.state||'FL'}}catch(e){}
+
+function applyLot(){
+  document.querySelectorAll('.lotN').forEach(e=>e.textContent=lot.name);
+  $('lotSub').textContent=`${lot.address?lot.address+' · ':''}${money(lot.rate)}/hr · ${money(lot.max)} daily max`;
+  $('sgAddr').textContent=lot.address;$('sgRate').textContent=`${money(lot.rate)}/hr · ${money(lot.max)} all day`;
+  $('sgUrl').textContent=URL_PH;
+  try{const q=qrcode(0,'M');q.addData(URL_PH);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:8,margin:0,scalable:true})}catch(e){$('qr').textContent='QR preview unavailable'}
+  $('sName').value=lot.name;$('sAddr').value=lot.address;$('sRate').value=(lot.rate/100).toFixed(2);$('sMax').value=(lot.max/100).toFixed(2);$('sSp').value=lot.spaces;
+  renderChips();refreshPay();
+}
+function renderChips(){$('chips').innerHTML=OPTIONS.map(o=>`<button type="button" class="chip" data-h="${o.h}" aria-pressed="${hours===o.h}">${o.l}<small>${money(price(o.h))}</small></button>`).join('')}
+function refreshPay(){
+  const tot=hours?price(hours):0;$('total').textContent=money(tot);
+  $('payBtn').disabled=!(clean($('plate').value).length>=2&&hours);
+  $('payBtn').textContent=hours?`Pay ${money(tot)}`:'Pay';
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;hours=+b.dataset.h;renderChips();refreshPay()});
+$('plate').addEventListener('input',()=>{$('plate').value=clean($('plate').value);refreshPay()});
+
+// Driver → checkout
+$('payBtn').addEventListener('click',()=>{
+  const plate=clean($('plate').value);
+  save('ctnd_driver',{plate,state:$('state').value});
+  pending={kind:'initial',plate,state:$('state').value,space:$('space').value.replace(/[^A-Za-z0-9-]/g,'').slice(0,6),hours,amount:price(hours)};
+  showCheckout(`Parking — ${OPTIONS.find(o=>o.h===hours).l}`,plate);
+});
+function showCheckout(item,plate){
+  $('ckLot').textContent=`${lot.name} · Plate ${plate}`;
+  ['ckAmt','ckAmt2','ckAmt3'].forEach(i=>$(i).textContent=money(pending.amount));
+  $('ckItem').textContent=item;
+  go('checkout');
+}
+function completePay(){
+  const now=Date.now();
+  if(pending.kind==='initial'){
+    const s={id:crypto.randomUUID?crypto.randomUUID():String(now),plate:pending.plate,state:pending.state,space:pending.space,hours:pending.hours,amount:pending.amount,starts:now,ends:pending.hours===24?eod():now+pending.hours*3600e3};
+    sessions.push(s);receiptId=s.id;
+  }else{
+    const s=sessions.find(x=>x.id===pending.id);
+    const total=s.amount+pending.amount;let ends=Math.max(s.ends,now)+3600e3;
+    if(total>=lot.max)ends=Math.max(ends,eod());
+    s.amount=total;s.ends=ends;s.hours+=1;receiptId=s.id;
+  }
+  persist();pending=null;
+  go('receipt');renderReceipt(true);
+}
+$('ckCard').addEventListener('click',completePay);$('ckWallet').addEventListener('click',completePay);
+$('ckCancel').addEventListener('click',()=>{const k=pending&&pending.kind;pending=null;go(k==='extend'?'receipt':'driver')});
+
+// Receipt
+function left(ms){const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
+let confirming=false;
+function renderReceipt(justPaid){
+  const s=sessions.find(x=>x.id===receiptId);const rc=$('rc');
+  if(!s){rc.innerHTML='<h2>No receipt yet</h2><p class="sub">Pay for parking first.</p><a class="btn" href="#driver">Back to payment</a>';return}
+  if(justPaid){confirming=true;rc.innerHTML='<div class="tick wait" aria-hidden="true">…</div><h2>Confirming your payment…</h2><p class="sub">This usually takes a few seconds.</p>';setTimeout(()=>{confirming=false;renderReceipt(false)},1400);return}
+  const ms=s.ends-Date.now(),on=ms>0,maxed=s.amount>=lot.max,ext=Math.min(lot.rate,lot.max-s.amount);
+  rc.innerHTML=`<div class="tick${on?'':' gone'}" aria-hidden="true">${on?'✓':'!'}</div>
+    <h2>${on?"You're parked":'Your time has ended'}</h2>
+    <div class="plate-show">${esc(s.plate)}</div>
+    <p class="sub">${esc(s.state)}${s.space?' · Space '+esc(s.space):''} · ${esc(lot.name)} · Paid ${money(s.amount)}</p>
+    <div class="big clock" id="rClock">${left(ms)}</div>
+    <p class="sub">time remaining · ${on?'expires':'expired'} at <b>${t(s.ends)}</b></p>
+    <div class="actions">${maxed?'':`<button class="btn" id="extBtn">Add 1 hour (${money(ext)})</button>`}<a class="btn" href="#driver">Park another car</a></div>
+    ${maxed?'<p class="note">Daily maximum paid — you\'re covered until the end of the day.</p>':''}
+    <p class="note">Bookmark or screenshot this page to come back to your timer. Receipt ${esc(s.id.slice(0,8).toUpperCase())}.</p>`;
+  const b=$('extBtn');if(b)b.addEventListener('click',()=>{pending={kind:'extend',id:s.id,amount:ext};showCheckout('Parking — add 1 hour',s.plate)});
+}
+
+// Operator
+$('loginF').addEventListener('submit',e=>{e.preventDefault();if($('pw').value==='demo'){authed=true;$('pw').value='';$('loginErr').textContent='';location.hash='#dashboard';route()}else $('loginErr').textContent='Wrong password.'});
+$('logout').addEventListener('click',()=>{authed=false;location.hash='#login'});
+function renderDash(){
+  const now=Date.now(),today=sessions.filter(s=>s.starts>=sod()),live=sessions.filter(s=>s.ends>now);
+  const rev=today.reduce((a,s)=>a+s.amount,0);
+  $('kRev').textContent=money(rev);$('kNow').textContent=`${live.length}/${lot.spaces}`;
+  $('kMeter').style.width=Math.min(100,live.length/lot.spaces*100)+'%';
+  $('kCount').textContent=today.length;$('kAvg').textContent=money(today.length?Math.round(rev/today.length):0);
+  const list=($('filter').value==='active'?live.slice().sort((a,b)=>a.ends-b.ends):today.slice().sort((a,b)=>b.starts-a.starts));
+  $('rows').innerHTML=list.map(s=>`<tr><td data-l="Plate"><b>${esc(s.plate)}</b> <span style="color:var(--mute)">${esc(s.state)}</span></td><td data-l="Space">${esc(s.space||'—')}</td><td data-l="Paid" class="n">${money(s.amount)}</td><td data-l="Started" class="n">${t(s.starts)}</td><td data-l="Ends" class="n">${t(s.ends)}</td><td data-l="Status">${s.ends>now?'<span class="tag a">Active</span>':'<span class="tag x">Expired</span>'}</td></tr>`).join('');
+  $('empty').textContent=list.length?'':`No sessions yet ${$('filter').value==='active'?'parked right now':'today'}. Pay as a driver, or add sample cars.`;
+}
+$('filter').addEventListener('change',renderDash);
+$('chkF').addEventListener('submit',e=>{
+  e.preventDefault();const p=clean($('chk').value);$('chk').value=p;if(!p)return;
+  const last=sessions.filter(s=>s.plate===p).sort((a,b)=>b.ends-a.ends)[0];
+  $('chkRes').innerHTML=last&&last.ends>Date.now()
+    ?`<div class="res ok">PAID — ${esc(p)} until ${t(last.ends)}${last.space?' · space '+esc(last.space):''}</div>`
+    :`<div class="res no">NOT PAID — ${esc(p)}${last?' (last paid session ended '+esc(new Date(last.ends).toLocaleString([],{dateStyle:'short',timeStyle:'short'}))+')':' has no paid sessions'}</div>`;
+});
+$('setF').addEventListener('submit',e=>{
+  e.preventDefault();
+  const r=Math.round(+$('sRate').value*100),m=Math.round(+$('sMax').value*100),sp=parseInt($('sSp').value);
+  if(!$('sName').value.trim()){$('setMsg').textContent='Lot name is required.';return}
+  if(!(r>=50&&m>=r&&sp>0)){$('setMsg').textContent='Rate must be at least $0.50, daily max at least the hourly rate, spaces above zero.';return}
+  lot={name:$('sName').value.trim().slice(0,80),address:$('sAddr').value.trim().slice(0,120),rate:r,max:m,spaces:sp};
+  save('ctnd_lot',lot);applyLot();renderDash();$('setMsg').textContent='Saved. New prices apply to the next payment.';
+});
+$('sample').addEventListener('click',()=>{
+  const P=['JKT4821','LMN220','QRS9917','FLA77X','BHV3304','TRK5150','SUN88','PLM4410','RVB2026','OCN733','KEY909','MAR1188'];
+  const now=Date.now();
+  P.forEach((p,i)=>{const h=[1,2,4,24][i%4];let st=now-(i*37+10)*60e3;if(st<sod())st=sod()+i*60e3;sessions.push({id:'S'+now+i,plate:p,state:i%5?'FL':'GA',space:String(3+i*4),hours:h,amount:price(h),starts:st,ends:h===24?eod():st+h*3600e3})});
+  persist();renderDash();
+});
+$('csv').addEventListener('click',async()=>{
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const csv=[['plate','state','space','hours','amount_usd','starts_at','ends_at']].concat(sessions.map(s=>[s.plate,s.state,s.space,s.hours,(s.amount/100).toFixed(2),new Date(s.starts).toISOString(),new Date(s.ends).toISOString()])).map(r=>r.map(q).join(',')).join('\n');
+  try{await navigator.clipboard.writeText(csv);$('csv').textContent='Copied'}catch(e){$('csv').textContent='Copy blocked'}
+  setTimeout(()=>$('csv').textContent='Copy CSV',1500);
+});
+
+// Routing
+function go(v){location.hash='#'+v;route()}
+function route(){
+  let v=location.hash.slice(1)||'driver';
+  if(!['driver','checkout','receipt','login','dashboard','sign'].includes(v))v='driver';
+  if(v==='checkout'&&!pending)v='driver';
+  if((v==='dashboard'||v==='sign')&&!authed)v='login';
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  const g={driver:'d',checkout:'d',receipt:'d',login:'o',dashboard:'o',sign:'s'}[v];
+  document.querySelectorAll('.demo a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.g===g));
+  if(v==='dashboard')renderDash();
+  if(v==='receipt'&&!confirming)renderReceipt(false);
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+setInterval(()=>{
+  const v=location.hash.slice(1);
+  if(v==='receipt'&&!confirming){const s=sessions.find(x=>x.id===receiptId);const c=$('rClock');if(s&&c)c.textContent=left(s.ends-Date.now())}
+  if(v==='dashboard'&&authed&&!document.activeElement.closest('form'))renderDash();
+},1000);
+applyLot();route();
+}
+</script>
+</body>
+</html>
